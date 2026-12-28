@@ -13,7 +13,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/sanity-test") {
       try {
         if (!env.SANITY_API_TOKEN) throw new Error("SANITY_API_TOKEN is missing");
-        const query = encodeURIComponent('array::unique(*[]._type)');
+        const query = encodeURIComponent('*[_type == "deacons"][0...5]');
         const response = await fetch(`https://i6xlhwxc.api.sanity.io/v2023-05-03/data/query/production?query=${query}`, { headers: { Authorization: `Bearer ${env.SANITY_API_TOKEN}` } });
         if (!response.ok) throw new Error(`Sanity returned HTTP ${response.status}`);
         const data = await response.json();
