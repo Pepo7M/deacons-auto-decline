@@ -22,7 +22,7 @@ export default {
         if (!env.SANITY_API_TOKEN) throw new Error("SANITY_API_TOKEN is missing");
         const [deacons, history, ranks, languages] = await Promise.all([
           sanityFetch(env, '*[_type=="deacons" && deaconRank->rankName != "Priest"] | order(deaconName asc){_id,deaconName,deaconRank->{_id,rankName},readinglanguage->{_id,language},psalm,gospel}'),
-          sanityFetch(env, '*[_type=="service" && defined(deaconName)]{_createdAt,serviceYear,deaconName,"deaconId":deacon._ref}'),
+          sanityFetch(env, '*[_type=="service" && defined(deacon._ref)]{_createdAt,serviceYear,"deaconId":deacon._ref}'),
           sanityFetch(env, '*[_type=="rank"]{_id,rankName}'),
           sanityFetch(env, '*[_type=="languages"]{_id,language}')
         ]);
