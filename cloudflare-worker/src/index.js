@@ -1,4 +1,11 @@
 
+const sanityFetch = async (env, query) => {
+  const url = `https://i6xlhwxc.api.sanity.io/v2023-05-03/data/query/production?query=${encodeURIComponent(query)}`;
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${env.SANITY_API_TOKEN}` } });
+  if (!response.ok) throw new Error(`Sanity HTTP ${response.status}: ${await response.text()}`);
+  return (await response.json()).result;
+};
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -13,11 +20,20 @@ export default {
     if (request.method === "GET" && url.pathname === "/sanity-test") {
       try {
         if (!env.SANITY_API_TOKEN) throw new Error("SANITY_API_TOKEN is missing");
-        const query = encodeURIComponent('*[_type == "deacons"][0...5]');
-        const response = await fetch(`https://i6xlhwxc.api.sanity.io/v2023-05-03/data/query/production?query=${query}`, { headers: { Authorization: `Bearer ${env.SANITY_API_TOKEN}` } });
-        if (!response.ok) throw new Error(`Sanity returned HTTP ${response.status}`);
-        const data = await response.json();
-        return Response.json({ success: true, count: data.result.length, deacons: data.result });
+        const [deacons, history, ranks, languages] = await Promise.all([
+          sanityFetch(env, '*[_type=="deacons" && deaconRank->rankName != "Priest"] | order(deaconName asc){_id,deaconName,imageUrl,birthdate,phone,address,email,confessionFather,deaconRank->{_id,rankName},educationGrade->{_id,grade},readinglanguage->{_id,language},deaconRole->{_id,role},psalm,gospel}'),
+          sanityFetch(env, '*[_type=="service" && defined(deaconName)]{_createdAt,serviceYear,deaconName,"deaconId":deacon._ref}'),
+          sanityFetch(env, '*[_type=="rank"]{_id,rankName}'),
+          sanityFetch(env, '*[_type=="languages"]{_id,language}')
+        ]);
+        return Response.json({
+          success: true,
+          counts: { deacons: deacons.length, history: history.length, ranks: ranks.length, languages: languages.length },
+          deaconSamples: deacons.slice(0, 3).map(({ _id, deaconName, deaconRank, readinglanguage, psalm, gospel }) => ({ _id, deaconName, deaconRank, readinglanguage, psalm, gospel })),
+          historySamples: history.slice(0, 3),
+          ranks,
+          languages
+        });
       } catch (error) {
         return Response.json({ success: false, error: error.message }, { status: 500 });
       }
