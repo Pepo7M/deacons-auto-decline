@@ -20,19 +20,63 @@ export default {
     if (request.method === "GET" && url.pathname === "/sanity-test") {
       try {
         if (!env.SANITY_API_TOKEN) throw new Error("SANITY_API_TOKEN is missing");
-        const [deacons, history, ranks, languages] = await Promise.all([
-          sanityFetch(env, '*[_type=="deacons" && deaconRank->rankName != "Priest"] | order(deaconName asc){_id,deaconName,imageUrl,birthdate,phone,address,email,confessionFather,deaconRank->{_id,rankName},educationGrade->{_id,grade},readinglanguage->{_id,language},deaconRole->{_id,role},psalm,gospel}'),
-          sanityFetch(env, '*[_type=="service" && defined(deaconName)]{_createdAt,serviceYear,deaconName,"deaconId":deacon._ref}'),
-          sanityFetch(env, '*[_type=="rank"]{_id,rankName}'),
-          sanityFetch(env, '*[_type=="languages"]{_id,language}')
-        ]);
+        // const [deacons, history, ranks, languages] = await Promise.all([
+        //   sanityFetch(env, '*[_type=="deacons" && deaconRank->rankName != "Priest"] | order(deaconName asc){_id,deaconName,imageUrl,birthdate,phone,address,email,confessionFather,deaconRank->{_id,rankName},educationGrade->{_id,grade},readinglanguage->{_id,language},deaconRole->{_id,role},psalm,gospel}'),
+        //   sanityFetch(env, '*[_type=="service" && defined(deaconName)]{_createdAt,serviceYear,deaconName,"deaconId":deacon._ref}'),
+        //   sanityFetch(env, '*[_type=="rank"]{_id,rankName}'),
+        //   sanityFetch(env, '*[_type=="languages"]{_id,language}')
+        // ]);
+        // return Response.json({
+        //   success: true,
+        //   counts: { deacons: deacons.length, history: history.length, ranks: ranks.length, languages: languages.length },
+        //   deaconSamples: deacons.slice(0, 3).map(({ _id, deaconName, deaconRank, readinglanguage, psalm, gospel }) => ({ _id, deaconName, deaconRank, readinglanguage, psalm, gospel })),
+        //   historySamples: history.slice(0, 3),
+        //   ranks,
+        //   languages
+        // });
+        const historyByYear = history.reduce((acc, item) => {
+          const year = item.serviceYear || "Unknown";
+          acc[year] = (acc[year] || 0) + 1;
+          return acc;
+        }, {});
         return Response.json({
           success: true,
-          counts: { deacons: deacons.length, history: history.length, ranks: ranks.length, languages: languages.length },
-          deaconSamples: deacons.slice(0, 3).map(({ _id, deaconName, deaconRank, readinglanguage, psalm, gospel }) => ({ _id, deaconName, deaconRank, readinglanguage, psalm, gospel })),
+          counts: {
+            deacons: deacons.length,
+            history: history.length,
+            ranks: ranks.length,
+            languages: languages.length,
+          },
+          historyDiagnostics: {
+            byYear: historyByYear,
+            missingDeaconIds: history.filter((x) => !x.deaconId).length,
+            missingCreatedAt: history.filter((x) => !x._createdAt).length,
+            uniqueDeaconIds: new Set(
+              history.map((x) => x.deaconId).filter(Boolean),
+            ).size,
+          },
+          deaconSamples: deacons
+            .slice(0, 3)
+            .map(
+              ({
+                _id,
+                deaconName,
+                deaconRank,
+                readinglanguage,
+                psalm,
+                gospel,
+              }) => ({
+                _id,
+                deaconName,
+                deaconRank,
+                readinglanguage,
+                psalm,
+                gospel,
+              }),
+            ),
           historySamples: history.slice(0, 3),
           ranks,
-          languages
+          languages,
         });
       } catch (error) {
         return Response.json({ success: false, error: error.message }, { status: 500 });
